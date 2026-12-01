@@ -1,5 +1,8 @@
 import { Paperclip, FileText, X } from 'lucide-react';
 
+const MAX_FILES = 3;
+const MAX_MB = 4;
+
 // Show saved attachments (links to Cloudinary)
 export function AttachmentList({ items }) {
   if (!items?.length) return null;
@@ -16,27 +19,31 @@ export function AttachmentList({ items }) {
   );
 }
 
-// File picker with a removable list of chosen files (max 3)
+// File picker: removable list of chosen files, button is disabled once the limit is reached
 export function FilePicker({ files, setFiles }) {
+  const full = files.length >= MAX_FILES;
+
   const add = (e) => {
     const picked = [...e.target.files];
     e.target.value = '';
-    const next = [...files, ...picked].slice(0, 3);
-    if (next.some((f) => f.size > 4 * 1024 * 1024)) return alert('Each file must be 4 MB or smaller');
+    if (files.length + picked.length > MAX_FILES) alert(`You can attach up to ${MAX_FILES} files. Extra files were ignored.`);
+    const next = [...files, ...picked].slice(0, MAX_FILES);
+    if (next.some((f) => f.size > MAX_MB * 1024 * 1024)) return alert(`Each file must be ${MAX_MB} MB or smaller`);
     setFiles(next);
   };
+
   return (
     <div>
-      <label className="btn-ghost cursor-pointer !px-3 !py-1.5 text-xs">
-        <Paperclip size={14} /> Attach files (JPG, PNG, PDF · max 3)
-        <input type="file" hidden multiple accept="image/jpeg,image/png,image/webp,application/pdf" onChange={add} />
+      <label className={`btn-ghost !px-3 !py-1.5 text-xs ${full ? 'pointer-events-none cursor-not-allowed opacity-50' : 'cursor-pointer'}`} aria-disabled={full}>
+        <Paperclip size={14} /> {full ? `Maximum ${MAX_FILES} files attached` : `Attach files (JPG, PNG, PDF, max ${MAX_FILES})`}
+        <input type="file" hidden multiple disabled={full} accept="image/jpeg,image/png,image/webp,application/pdf" onChange={add} />
       </label>
       {files.length > 0 && (
         <div className="mt-2 flex flex-wrap gap-2">
           {files.map((f, i) => (
             <span key={i} className="flex items-center gap-1.5 rounded-full bg-stone-100 px-3 py-1 text-xs">
               <span className="max-w-[140px] truncate">{f.name}</span>
-              <button type="button" onClick={() => setFiles(files.filter((_, j) => j !== i))} aria-label="Remove"><X size={12} /></button>
+              <button type="button" onClick={() => setFiles(files.filter((_, j) => j !== i))} aria-label="Remove file"><X size={12} /></button>
             </span>
           ))}
         </div>

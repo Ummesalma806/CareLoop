@@ -33,7 +33,7 @@ export default function App() {
   };
 
   if (intro) return <IntroSplash onDone={finishIntro} />;
-  if (loading) return <AppSkeleton />; // intro done but the login check is still running
+  if (loading) return <AppSkeleton />;
 
   return (
     <>
@@ -49,7 +49,7 @@ export default function App() {
           <Route path="/tickets/:id" element={<TicketDetail />} />
           <Route path="/queue" element={<ProtectedRoute roles={['agent', 'admin']}><Queue /></ProtectedRoute>} />
           <Route path="/admin" element={<ProtectedRoute roles={['admin']}><AdminDashboard /></ProtectedRoute>} />
-          <Route path="/knowledge" element={<Knowledge />} />
+          <Route path="/knowledge" element={<ProtectedRoute roles={['customer', 'agent']}><Knowledge /></ProtectedRoute>} />
         </Route>
 
         <Route path="*" element={<Navigate to="/" replace />} />

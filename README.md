@@ -10,8 +10,8 @@ Built as the final project (Project 09: SupportSphere) for the MERN stack course
 
 | | Link |
 |---|---|
-| Frontend | https://care-loop-app.vercel.app |
-| Backend API | `https://care-loop-api-seven.vercel.app/` (health check: `/api/health`) |
+| Frontend | |
+| Backend API | `https://care-loop-api-git-main-umme-salma.vercel.app/` (health check: `/api/health`) |
 | GitHub | `https://github.com/Ummesalma806/CareLoop` |
 
 
@@ -164,7 +164,7 @@ Base path: `/api`. "Auth" means a `Bearer` token is required.
 Requirements: Node.js 18+, a MongoDB Atlas database, a Cloudinary account.
 
 ```bash
-git clone YOUR-GITHUB-REPO-LINK
+git clone `https://github.com/Ummesalma806/CareLoop`
 cd CareLoop
 ```
 

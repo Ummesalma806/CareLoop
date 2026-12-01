@@ -5,6 +5,7 @@ import Category from '../models/Category.js';
 import ApiError from '../utils/ApiError.js';
 import asyncHandler from '../utils/asyncHandler.js';
 import { calcDueAt } from '../utils/sla.js';
+import { notify, staffOf } from '../utils/notify.js';
 import { ticketScope } from '../middleware/scope.js';
 import { PRIORITIES, TICKET_STATUS } from '../config/constants.js';
 
@@ -15,7 +16,7 @@ const createSchema = z.object({
   priority: z.enum(PRIORITIES).default('medium'),
 });
 
-// POST /api/tickets  (customer only)
+// POST /api/tickets  (customer only, multipart: supports attachments)
 export const createTicket = asyncHandler(async (req, res) => {
   const data = createSchema.parse(req.body);
 
@@ -30,10 +31,17 @@ export const createTicket = asyncHandler(async (req, res) => {
     customer: req.user._id,
     branch: req.user.branch,
     sla: { dueAt: calcDueAt(data.priority) },
-        attachments: req.uploaded || [],
+    attachments: req.uploaded || [],
   });
   ticket.log('created', req.user._id, { to: 'open' });
   await ticket.save();
+
+  // Tell the branch's agents, its admin and the super admins
+  await notify(await staffOf(ticket.branch), {
+    ticket: ticket._id,
+    title: `New ticket ${ticket.key}`,
+    message: `${req.user.name} (${req.user.email}) reported: ${ticket.subject}`,
+  });
 
   res.status(201).json(ticket);
 });

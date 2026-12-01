@@ -4,11 +4,13 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { LogOut, Menu, X, Ticket, PlusCircle, BookOpen, Inbox, LayoutDashboard } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.jsx';
 import Logo from './Logo.jsx';
+import NotificationBell from './NotificationBell.jsx';
 
+// Help center is for customers (self-service) and agents (quick answers). Admins manage, so they do not need it.
 const NAV = {
   customer: [['/tickets', 'My tickets', Ticket], ['/tickets/new', 'New ticket', PlusCircle], ['/knowledge', 'Help center', BookOpen]],
   agent: [['/queue', 'Ticket queue', Inbox], ['/knowledge', 'Help center', BookOpen]],
-  admin: [['/admin', 'Dashboard', LayoutDashboard], ['/queue', 'Ticket queue', Inbox], ['/knowledge', 'Help center', BookOpen]],
+  admin: [['/admin', 'Dashboard', LayoutDashboard], ['/queue', 'Ticket queue', Inbox]],
 };
 
 function Sidebar({ onNavigate }) {
@@ -60,7 +62,10 @@ export default function Layout() {
 
       <div className="sticky top-0 z-10 flex items-center justify-between border-b border-stone-200/70 bg-paper/85 px-4 py-3 backdrop-blur lg:hidden">
         <Logo size={30} />
-        <button onClick={() => setOpen(true)} className="btn-ghost !px-3 !py-2" aria-label="Open menu"><Menu size={18} /></button>
+        <div className="flex items-center gap-2">
+          <NotificationBell />
+          <button onClick={() => setOpen(true)} className="btn-ghost !px-3 !py-2" aria-label="Open menu"><Menu size={18} /></button>
+        </div>
       </div>
 
       <AnimatePresence>
@@ -76,6 +81,7 @@ export default function Layout() {
       </AnimatePresence>
 
       <main className="mx-auto max-w-6xl px-4 py-6 sm:px-8 sm:py-8">
+        <div className="mb-4 hidden justify-end lg:flex"><NotificationBell /></div>
         <motion.div key={location.pathname} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }}>
           <Outlet />
         </motion.div>

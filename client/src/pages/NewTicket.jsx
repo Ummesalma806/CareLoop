@@ -13,9 +13,9 @@ export default function NewTicket() {
   const navigate = useNavigate();
   const [categories, setCategories] = useState([]);
   const [form, setForm] = useState({ subject: '', description: '', category: '', priority: 'medium' });
+  const [files, setFiles] = useState([]);
   const [suggestions, setSuggestions] = useState([]);
   const [busy, setBusy] = useState(false);
-  const [files, setFiles] = useState([]);
 
   useEffect(() => { api.get('/categories').then((r) => setCategories(r.data)); }, []);
 
@@ -35,13 +35,17 @@ export default function NewTicket() {
     e.preventDefault();
     setBusy(true);
     try {
-     const fd = new FormData();
-Object.entries(form).forEach(([k, v]) => fd.append(k, v));
-files.forEach((f) => fd.append('attachments', f));
-const { data } = await api.post('/tickets', fd);
+      const fd = new FormData();
+      Object.entries(form).forEach(([k, v]) => fd.append(k, v));
+      files.forEach((f) => fd.append('attachments', f));
+      const { data } = await api.post('/tickets', fd);
+      toast.success(`Ticket ${data.key} created. Our team has been notified.`);
+      // Form is done: clear it and go to the list where the new ticket now appears
+      setForm({ subject: '', description: '', category: '', priority: 'medium' });
+      setFiles([]);
+      navigate('/tickets', { replace: true });
     } catch (err) {
       toast.error(errMsg(err));
-    } finally {
       setBusy(false);
     }
   };
@@ -89,7 +93,7 @@ const { data } = await api.post('/tickets', fd);
           </div>
         </div>
 
-<FilePicker files={files} setFiles={setFiles} />
+        <FilePicker files={files} setFiles={setFiles} />
 
         <button className="btn-primary w-full" disabled={busy}>{busy ? 'Submitting…' : 'Submit ticket'}</button>
       </form>

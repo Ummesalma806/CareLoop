@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { ArrowLeft, Send, Lock, UserCheck, CheckCircle2, RotateCcw, XCircle } from 'lucide-react';
@@ -8,8 +8,14 @@ import { useAuth } from '../context/AuthContext.jsx';
 import { StatusBadge, PriorityBadge, SlaBadge } from '../components/Badges.jsx';
 import Timeline from '../components/Timeline.jsx';
 import Stars from '../components/Stars.jsx';
-import { fmt } from '../lib/format.js';
 import { FilePicker, AttachmentList } from '../components/Attachments.jsx';
+import { fmt } from '../lib/format.js';
+
+const ROLE_PILL = {
+  customer: ['Customer', 'bg-stone-100 text-stone-600'],
+  agent: ['Agent', 'bg-lime-100 text-lime-800'],
+  admin: ['Admin', 'bg-orange-100 text-orange-700'],
+};
 
 export default function TicketDetail() {
   const { id } = useParams();
@@ -18,13 +24,14 @@ export default function TicketDetail() {
   const [comments, setComments] = useState([]);
   const [notFound, setNotFound] = useState(false);
   const [reply, setReply] = useState('');
+  const [files, setFiles] = useState([]);
   const [internal, setInternal] = useState(false);
   const [rating, setRating] = useState(0);
   const [ratingComment, setRatingComment] = useState('');
   const [agents, setAgents] = useState([]);
   const [pickAgent, setPickAgent] = useState('');
   const [busy, setBusy] = useState(false);
-  const [files, setFiles] = useState([]);
+  const endRef = useRef(null);
 
   const load = useCallback(async () => {
     try {
@@ -38,7 +45,10 @@ export default function TicketDetail() {
 
   useEffect(() => { load(); }, [load]);
 
-  // Branch admin / super admin can assign: load agents of this ticket's branch
+  // Scroll to the newest message
+  useEffect(() => { endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }, [comments.length]);
+
+  // Admins can assign: load agents of this ticket's branch
   useEffect(() => {
     if (user.role === 'admin' && ticket) {
       api.get('/admin/agents').then((r) => setAgents(r.data.filter((a) => a.branch?._id === ticket.branch?._id))).catch(() => {});
@@ -66,14 +76,14 @@ export default function TicketDetail() {
   const sendReply = (e) => {
     e.preventDefault();
     if (!reply.trim()) return;
-   act(async () => {
-  const fd = new FormData();
-  fd.append('body', reply);
-  fd.append('isInternal', internal);
-  files.forEach((f) => fd.append('attachments', f));
-  await api.post(`/tickets/${id}/comments`, fd);
-  setReply(''); setInternal(false); setFiles([]);
-});
+    act(async () => {
+      const fd = new FormData();
+      fd.append('body', reply);
+      fd.append('isInternal', internal);
+      files.forEach((f) => fd.append('attachments', f));
+      await api.post(`/tickets/${id}/comments`, fd);
+      setReply(''); setInternal(false); setFiles([]);
+    });
   };
   const setStatus = (status, msg) => act(() => api.patch(`/tickets/${id}/status`, { status }), msg);
   const submitRating = () => {
@@ -103,6 +113,7 @@ export default function TicketDetail() {
             <p className="mt-4 whitespace-pre-line text-stone-700">{ticket.description}</p>
             <AttachmentList items={ticket.attachments} />
             {isStaff && <p className="mt-3 text-xs text-stone-500">Customer: {ticket.customer?.name} ({ticket.customer?.email})</p>}
+            {ticket.assignedTo && <p className="mt-1 text-xs text-stone-500">Handled by: {ticket.assignedTo.name}</p>}
           </div>
 
           {/* Staff actions */}
@@ -133,44 +144,61 @@ export default function TicketDetail() {
             </div>
           )}
 
+          {isStaff && ticket.status === 'resolved' && (
+            <p className="rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+              Resolved: waiting for the customer to confirm and rate. The ticket closes after the rating, or you can close it yourself.
+            </p>
+          )}
+
           {/* Conversation */}
           <div className="card">
             <h2 className="mb-4 font-bold">Conversation</h2>
-            <div className="space-y-3">
+            <div className="space-y-4">
               {comments.length === 0 && <p className="text-sm text-stone-500">No replies yet.</p>}
               {comments.map((c) => {
                 const own = c.author?._id === user._id;
+                const [roleLabel, roleCls] = ROLE_PILL[c.author?.role] || ROLE_PILL.customer;
+                const bubble = c.isInternal
+                  ? 'border border-dashed border-yellow-500 bg-yellow-50'
+                  : own ? 'rounded-br-md bg-brand/10' : 'rounded-bl-md bg-white ring-1 ring-stone-200';
                 return (
-                  <motion.div key={c._id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}
-                    className={`rounded-2xl p-3 ${c.isInternal ? 'border border-dashed border-yellow-500 bg-yellow-50' : own ? 'bg-brand/10' : 'bg-stone-100'}`}>
-                    <div className="mb-1 flex items-center justify-between text-xs text-stone-500">
-                      <span className="font-semibold text-stone-700">{c.author?.name} <span className="font-normal capitalize">({c.author?.role})</span></span>
-                      <span className="flex items-center gap-1">{c.isInternal && <><Lock size={12} /> Internal note · </>}{fmt(c.createdAt)}</span>
+                  <motion.div key={c._id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className={`flex ${own ? 'justify-end' : 'justify-start'}`}>
+                    <div className={`max-w-[88%] rounded-2xl p-3 ${bubble}`}>
+                      <div className="mb-1 flex flex-wrap items-center gap-2 text-xs">
+                        <span className="font-semibold text-stone-800">{own ? 'You' : c.author?.name}</span>
+                        <span className={`rounded-full px-2 py-0.5 font-semibold ${roleCls}`}>{roleLabel}</span>
+                        {c.isInternal && <span className="flex items-center gap-1 font-semibold text-yellow-700"><Lock size={11} /> Internal note</span>}
+                        <span className="text-stone-400">{fmt(c.createdAt)}</span>
+                      </div>
+                      <p className="whitespace-pre-line text-sm">{c.body}</p>
+                      <AttachmentList items={c.attachments} />
                     </div>
-                    <p className="whitespace-pre-line text-sm">{c.body}</p>
                   </motion.div>
                 );
               })}
+              <div ref={endRef} />
             </div>
 
             {!closed && (isCustomer || canWorkOn) ? (
-              <form onSubmit={sendReply} className="mt-4 space-y-2">
+              <form onSubmit={sendReply} className="mt-5 space-y-3 border-t border-stone-100 pt-4">
                 <textarea className="input min-h-24" placeholder={internal ? 'Write an internal note (customer cannot see this)…' : 'Write a reply…'} value={reply} onChange={(e) => setReply(e.target.value)} />
+                <FilePicker files={files} setFiles={setFiles} />
                 <div className="flex items-center justify-between">
                   {isStaff ? (
                     <label className="flex cursor-pointer items-center gap-2 text-sm text-stone-600"><input type="checkbox" checked={internal} onChange={(e) => setInternal(e.target.checked)} /> Internal note</label>
                   ) : <span />}
-                  <button className="btn-primary" disabled={busy || !reply.trim()}><Send size={16} /> Send</button>
+                  <button className="btn-primary" disabled={busy || !reply.trim()}><Send size={16} /> {busy ? 'Sending…' : 'Send'}</button>
                 </div>
               </form>
-            ) : isStaff && !closed ? <p className="mt-4 text-sm text-stone-500">Claim this ticket to reply.</p> : null}
+            ) : isStaff && !closed ? <p className="mt-4 text-sm text-stone-500">Claim this ticket to reply.</p>
+              : closed ? <p className="mt-4 text-sm text-stone-500">This ticket is closed, so new messages are turned off.</p> : null}
           </div>
 
           {/* Rating */}
           {canRate && (
             <motion.div initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} className="card border-brand/40 bg-brand/5">
               <h2 className="font-bold">How was your support?</h2>
-              <p className="mb-3 text-sm text-stone-600">Your rating closes this ticket and helps the branch improve.</p>
+              <p className="mb-3 text-sm text-stone-600">Your rating closes this ticket and helps the branch improve. If the problem is not fixed, send a message above instead.</p>
               <Stars value={rating} onChange={setRating} />
               <textarea className="input mt-3" placeholder="Anything you would like to add? (optional)" value={ratingComment} onChange={(e) => setRatingComment(e.target.value)} maxLength={500} />
               <button className="btn-primary mt-3" disabled={busy} onClick={submitRating}>Submit rating</button>

@@ -5,6 +5,7 @@ import Satisfaction from '../models/Satisfaction.js';
 import User from '../models/User.js';
 import ApiError from '../utils/ApiError.js';
 import asyncHandler from '../utils/asyncHandler.js';
+import { notify, staffOf } from '../utils/notify.js';
 import { ticketScope } from '../middleware/scope.js';
 
 // Every action starts by finding the ticket INSIDE the user's scope
@@ -38,6 +39,11 @@ export const assignTicket = asyncHandler(async (req, res) => {
     ticket.log('status_changed', req.user._id, { from: 'open', to: 'in_progress' });
   }
   await ticket.save();
+
+  await notify([ticket.customer], { ticket: ticket._id, title: `${ticket.key} is being handled`, message: `${agent.name} is now working on your ticket.` }, req.user._id);
+  if (action === 'assigned') {
+    await notify([agent._id], { ticket: ticket._id, title: `Ticket ${ticket.key} assigned to you`, message: ticket.subject }, req.user._id);
+  }
   res.json(ticket);
 });
 
@@ -64,21 +70,39 @@ export const updateStatus = asyncHandler(async (req, res) => {
     ticket.log('status_changed', req.user._id, { from, to: status });
   }
   await ticket.save();
+
+  const text = {
+    resolved: ['has been resolved', 'Please check it and rate the service to close the ticket.'],
+    closed: ['has been closed', 'Thank you for contacting us.'],
+    in_progress: ['was reopened', 'We are working on it again.'],
+  }[status];
+  await notify([ticket.customer], { ticket: ticket._id, title: `Ticket ${ticket.key} ${text[0]}`, message: text[1] }, req.user._id);
   res.json(ticket);
 });
 
-// POST /api/tickets/:id/comments
+// POST /api/tickets/:id/comments  (multipart: supports attachments)
 export const addComment = asyncHandler(async (req, res) => {
   const { body, isInternal } = z.object({ body: z.string().min(1).max(3000), isInternal: z.boolean().optional() }).parse(req.body);
   const ticket = await findScoped(req);
   if (ticket.status === 'closed') throw new ApiError(400, 'Ticket is closed');
 
   const internal = req.user.role === 'customer' ? false : !!isInternal; // customers can never write internal notes
-const comment = await TicketComment.create({ ticket: ticket._id, author: req.user._id, body, isInternal: internal, attachments: req.uploaded || [] });
- 
-if (req.user.role !== 'customer' && !internal && !ticket.sla.firstResponseAt) ticket.sla.firstResponseAt = new Date();
+  const comment = await TicketComment.create({
+    ticket: ticket._id, author: req.user._id, body, isInternal: internal, attachments: req.uploaded || [],
+  });
+
+  if (req.user.role !== 'customer' && !internal && !ticket.sla.firstResponseAt) ticket.sla.firstResponseAt = new Date();
   ticket.log('comment_added', req.user._id, { note: internal ? 'internal note' : 'reply' });
   await ticket.save();
+
+  const preview = body.length > 90 ? `${body.slice(0, 90)}...` : body;
+  if (req.user.role === 'customer') {
+    // customer wrote: tell the assigned agent, or the whole branch team if nobody claimed it yet
+    const who = ticket.assignedTo ? [ticket.assignedTo] : await staffOf(ticket.branch);
+    await notify(who, { ticket: ticket._id, title: `New message on ${ticket.key}`, message: `${req.user.name}: ${preview}` }, req.user._id);
+  } else if (!internal) {
+    await notify([ticket.customer], { ticket: ticket._id, title: `You received a reply on ${ticket.key}`, message: `${req.user.name} (${req.user.role}): ${preview}` }, req.user._id);
+  }
 
   await comment.populate('author', 'name role');
   res.status(201).json(comment);
@@ -111,5 +135,7 @@ export const rateTicket = asyncHandler(async (req, res) => {
   }
   ticket.log('rated', req.user._id, { to: `${rating}/5` });
   await ticket.save();
+
+  await notify([ticket.assignedTo], { ticket: ticket._id, title: `${ticket.key} was rated ${rating}/5`, message: comment || 'The customer closed the ticket with a rating.' }, req.user._id);
   res.status(201).json(survey);
 });
