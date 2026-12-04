@@ -5,12 +5,14 @@ import User from '../models/User.js';
 import ApiError from '../utils/ApiError.js';
 import asyncHandler from '../utils/asyncHandler.js';
 import { ADMIN_LEVELS } from '../config/constants.js';
+import deleteInstituteData from '../utils/deleteInstituteData.js';
+import { uploadLogo, removeLogo } from '../utils/orgLogo.js';
 
 const isSuper = (u) => u.adminLevel === ADMIN_LEVELS.SUPER;
 
 // Public: signup page lists institutes, then that institute's branches
 export const listOrganizations = asyncHandler(async (req, res) => {
-  res.json(await Organization.find().select('name').sort('name'));
+  res.json(await Organization.find().select('name logo.url').sort('name'));
 });
 export const listPublicBranches = asyncHandler(async (req, res) => {
   const { organization } = req.query;
@@ -78,21 +80,57 @@ export const toggleMember = asyncHandler(async (req, res) => {
   res.json({ _id: u._id, isActive: u.isActive });
 });
 
-export const listCustomers = asyncHandler(async (req, res) => {
-  const filter = { organization: req.user.organization, role: 'customer' };
-  if (!isSuper(req.user)) filter.branch = req.user.branch;
-  res.json(await User.find(filter).populate('branch', 'name code').sort('-createdAt').limit(200));
+// Institute owner sets a new temporary password for an agent or branch admin who forgot theirs
+export const resetMemberPassword = asyncHandler(async (req, res) => {
+  const { password } = z.object({ password: z.string().min(6, 'Password must be at least 6 characters') }).parse(req.body);
+  const u = await User.findOne({ _id: req.params.id, organization: req.user.organization, role: { $in: ['agent', 'admin'] } });
+  if (!u || u.adminLevel === ADMIN_LEVELS.SUPER) throw new ApiError(404, 'Team member not found');
+  u.password = password; // hashed by the User model before saving
+  await u.save();
+  res.json({ message: `Password updated for ${u.name}` });
 });
 
-// Password reset is done by the person above in the hierarchy:
-// owner resets agents, branch admins and customers; a branch admin resets agents and customers of their own branch.
-export const resetPassword = asyncHandler(async (req, res) => {
-  const { password } = z.object({ password: z.string().min(6, 'Password must be at least 6 characters') }).parse(req.body);
-  const filter = { _id: req.params.id, organization: req.user.organization };
-  if (!isSuper(req.user)) { filter.branch = req.user.branch; filter.role = { $in: ['agent', 'customer'] }; }
-  const u = await User.findOne(filter);
-  if (!u || u.adminLevel === ADMIN_LEVELS.SUPER) throw new ApiError(404, 'User not found');
-  u.password = password; // hashed by the model before saving
-  await u.save();
-  res.json({ message: `Password reset for ${u.name}` });
+// Owner fixes a wrong institute name
+export const renameOrganization = asyncHandler(async (req, res) => {
+  const { name } = z.object({ name: z.string().trim().min(2, 'Institute name is too short').max(80) }).parse(req.body);
+  const clash = await Organization.findOne({ name, _id: { $ne: req.user.organization } }).collation({ locale: 'en', strength: 2 });
+  if (clash) throw new ApiError(409, 'An institute with this name already exists');
+  const org = await Organization.findByIdAndUpdate(req.user.organization, { name }, { new: true });
+  if (!org) throw new ApiError(404, 'Institute not found');
+  res.json({ _id: org._id, name: org.name });
+});
+
+// Owner deletes the whole institute: branches, accounts, tickets, replies, files, ratings, articles
+export const deleteOrganization = asyncHandler(async (req, res) => {
+  const { confirmName, password } = z.object({ confirmName: z.string().min(1), password: z.string().min(1) }).parse(req.body);
+  const org = await Organization.findById(req.user.organization);
+  if (!org) throw new ApiError(404, 'Institute not found');
+  if (confirmName.trim().toLowerCase() !== org.name.toLowerCase()) throw new ApiError(400, 'The name you typed does not match the institute name');
+  const me = await User.findById(req.user._id).select('+password');
+  if (!me || !(await me.comparePassword(password))) throw new ApiError(403, 'Incorrect password');
+  await deleteInstituteData(org._id);
+  res.json({ message: `${org.name} and all its data were deleted` });
+});
+
+// Optional institute logo: the owner uploads one image, which replaces the old logo
+export const setLogo = asyncHandler(async (req, res) => {
+  if (!req.file) throw new ApiError(400, 'Choose an image to upload');
+  if (!process.env.CLOUDINARY_CLOUD_NAME) throw new ApiError(500, 'File uploads are not configured on the server');
+  const org = await Organization.findById(req.user.organization);
+  if (!org) throw new ApiError(404, 'Institute not found');
+  const oldId = org.logo?.publicId;
+  org.logo = await uploadLogo(req.file);
+  await org.save();
+  if (oldId) await removeLogo(oldId);
+  res.json({ logo: org.logo.url });
+});
+
+export const deleteLogo = asyncHandler(async (req, res) => {
+  const org = await Organization.findById(req.user.organization);
+  if (!org) throw new ApiError(404, 'Institute not found');
+  const oldId = org.logo?.publicId;
+  org.set('logo', undefined);
+  await org.save();
+  if (oldId) await removeLogo(oldId);
+  res.json({ logo: null });
 });

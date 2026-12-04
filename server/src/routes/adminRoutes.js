@@ -1,7 +1,8 @@
 import { Router } from 'express';
 import { getStats, listAgents } from '../controllers/adminController.js';
-import { listBranches, createBranch, toggleBranch, listTeam, createMember, toggleMember, listCustomers, resetPassword } from '../controllers/orgController.js';
+import { listBranches, createBranch, toggleBranch, listTeam, createMember, toggleMember, resetMemberPassword, renameOrganization, deleteOrganization, setLogo, deleteLogo } from '../controllers/orgController.js';
 import { protect, authorize } from '../middleware/auth.js';
+import { readLogo } from '../middleware/logoUpload.js';
 import ApiError from '../utils/ApiError.js';
 
 const requireSuper = (req, res, next) =>
@@ -17,6 +18,9 @@ router.patch('/branches/:id/toggle', requireSuper, toggleBranch);
 router.get('/team', listTeam);
 router.post('/team', createMember);
 router.patch('/team/:id/toggle', toggleMember);
-router.get('/customers', listCustomers);
-router.post('/users/:id/reset-password', resetPassword);
+router.patch('/team/:id/password', requireSuper, resetMemberPassword);
+router.patch('/organization', requireSuper, renameOrganization);
+router.delete('/organization', requireSuper, deleteOrganization);
+router.put('/organization/logo', requireSuper, readLogo, setLogo);
+router.delete('/organization/logo', requireSuper, deleteLogo);
 export default router;

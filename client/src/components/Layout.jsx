@@ -42,7 +42,12 @@ function Sidebar({ onNavigate }) {
           <div className="min-w-0 text-sm leading-tight">
             <div className="truncate font-semibold text-white">{user.name}</div>
             <div className="truncate text-xs capitalize text-stone-400">{roleLabel}{user.branch?.code ? ` · ${user.branch.code}` : ''}</div>
-            {user.organization?.name && <div className="truncate text-[11px] text-brand-light">{user.organization.name}</div>}
+{user.organization?.name && (
+  <div className="mt-0.5 flex items-center gap-1.5">
+    {user.organization.logo?.url && <img src={user.organization.logo.url} alt="" className="h-4 w-4 shrink-0 rounded bg-white object-contain" />}
+    <span className="truncate text-[11px] text-brand-light">{user.organization.name}</span>
+  </div>
+)}
           </div>
         </div>
         <button onClick={logout} className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl border border-white/10 py-2 text-sm font-semibold text-stone-300 transition hover:bg-white/10 hover:text-white">

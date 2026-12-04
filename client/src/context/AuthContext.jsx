@@ -24,11 +24,13 @@ export function AuthProvider({ children }) {
     return data.user;
   };
 
-  // role is the choice made on the login screen: customer, agent, branch_admin or super_admin
+  // role and organization are the choices made on the login screen
+  // role: customer, agent, branch_admin or super_admin   organization: the institute id
   const login = async (email, password, role, organization) => saveSession((await api.post('/auth/login', { email, password, role, organization })).data);
   const register = async (form) => saveSession((await api.post('/auth/register', form)).data);
   const registerInstitute = async (form) => saveSession((await api.post('/auth/register-institute', form)).data);
+  const refreshUser = async () => setUser((await api.get('/auth/me')).data.user); // e.g. after renaming the institute
   const logout = () => { localStorage.removeItem('token'); setUser(null); };
 
-  return <AuthContext.Provider value={{ user, loading, login, register, registerInstitute, logout }}>{children}</AuthContext.Provider>;
+  return <AuthContext.Provider value={{ user, loading, login, register, registerInstitute, logout, refreshUser }}>{children}</AuthContext.Provider>;
 }
