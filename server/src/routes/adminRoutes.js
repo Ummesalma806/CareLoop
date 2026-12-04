@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { getStats, listAgents } from '../controllers/adminController.js';
-import { listBranches, createBranch, toggleBranch, listTeam, createMember, toggleMember } from '../controllers/orgController.js';
+import { listBranches, createBranch, toggleBranch, listTeam, createMember, toggleMember, listCustomers, resetPassword } from '../controllers/orgController.js';
 import { protect, authorize } from '../middleware/auth.js';
 import ApiError from '../utils/ApiError.js';
 
@@ -17,4 +17,6 @@ router.patch('/branches/:id/toggle', requireSuper, toggleBranch);
 router.get('/team', listTeam);
 router.post('/team', createMember);
 router.patch('/team/:id/toggle', toggleMember);
+router.get('/customers', listCustomers);
+router.post('/users/:id/reset-password', resetPassword);
 export default router;

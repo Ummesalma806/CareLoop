@@ -77,3 +77,22 @@ export const toggleMember = asyncHandler(async (req, res) => {
   await u.save();
   res.json({ _id: u._id, isActive: u.isActive });
 });
+
+export const listCustomers = asyncHandler(async (req, res) => {
+  const filter = { organization: req.user.organization, role: 'customer' };
+  if (!isSuper(req.user)) filter.branch = req.user.branch;
+  res.json(await User.find(filter).populate('branch', 'name code').sort('-createdAt').limit(200));
+});
+
+// Password reset is done by the person above in the hierarchy:
+// owner resets agents, branch admins and customers; a branch admin resets agents and customers of their own branch.
+export const resetPassword = asyncHandler(async (req, res) => {
+  const { password } = z.object({ password: z.string().min(6, 'Password must be at least 6 characters') }).parse(req.body);
+  const filter = { _id: req.params.id, organization: req.user.organization };
+  if (!isSuper(req.user)) { filter.branch = req.user.branch; filter.role = { $in: ['agent', 'customer'] }; }
+  const u = await User.findOne(filter);
+  if (!u || u.adminLevel === ADMIN_LEVELS.SUPER) throw new ApiError(404, 'User not found');
+  u.password = password; // hashed by the model before saving
+  await u.save();
+  res.json({ message: `Password reset for ${u.name}` });
+});

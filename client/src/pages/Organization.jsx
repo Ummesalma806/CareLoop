@@ -1,11 +1,34 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Building2, Users, Plus } from 'lucide-react';
+import { Building2, Users, Plus, KeyRound, UserRound, X } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api, { errMsg } from '../lib/api.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import PageHeader from '../components/PageHeader.jsx';
 
 const pill = (on) => `rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ring-inset ${on ? 'bg-emerald-50 text-emerald-700 ring-emerald-200' : 'bg-stone-100 text-stone-500 ring-stone-200'}`;
+
+
+// Small dialog used to set a new password for someone who forgot theirs
+function ResetDialog({ person, onClose }) {
+  const [password, setPassword] = useState('');
+  const [busy, setBusy] = useState(false);
+  const save = async (e) => {
+    e.preventDefault();
+    setBusy(true);
+    try { await api.post(`/admin/users/${person._id}/reset-password`, { password }); toast.success(`Password reset for ${person.name}. Tell them the new password.`); onClose(); }
+    catch (err) { toast.error(errMsg(err)); setBusy(false); }
+  };
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={onClose}>
+      <form onSubmit={save} onClick={(e) => e.stopPropagation()} className="card w-full max-w-sm space-y-3">
+        <div className="flex items-center justify-between"><h2 className="font-bold">Reset password</h2><button type="button" onClick={onClose} aria-label="Close"><X size={18} /></button></div>
+        <p className="text-sm text-stone-600">Set a new password for <b>{person.name}</b> ({person.email}). Share it with them in person, and ask them to keep it private.</p>
+        <input className="input" type="text" placeholder="New password (min 6 characters)" value={password} onChange={(e) => setPassword(e.target.value)} required minLength={6} autoFocus />
+        <button className="btn-primary w-full" disabled={busy}>{busy ? 'Saving…' : 'Save new password'}</button>
+      </form>
+    </div>
+  );
+}
 
 function Branches({ branches, reload }) {
   const [form, setForm] = useState({ name: '', code: '', city: '' });
@@ -47,7 +70,7 @@ function Branches({ branches, reload }) {
   );
 }
 
-function Team({ team, branches, reload, isSuper, myBranch }) {
+function Team({ team, branches, reload, isSuper, myBranch, onReset }) {
   const [form, setForm] = useState({ name: '', email: '', password: '', role: 'agent', branch: isSuper ? '' : myBranch });
   const [busy, setBusy] = useState(false);
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
@@ -94,11 +117,27 @@ function Team({ team, branches, reload, isSuper, myBranch }) {
             <div><p className="font-semibold">{u.name}</p><p className="text-sm text-stone-500">{u.email} · {roleLabel(u)}{u.branch ? ` · ${u.branch.name}` : ''}</p></div>
             <div className="flex items-center gap-3">
               <span className={pill(u.isActive)}>{u.isActive ? 'Active' : 'Disabled'}</span>
+              {u.adminLevel !== 'super' && <button className="btn-ghost !px-3 !py-1.5 text-xs" onClick={() => onReset(u)}><KeyRound size={13} /> Reset password</button>}
               {u.adminLevel !== 'super' && <button className="btn-ghost !px-3 !py-1.5 text-xs" onClick={() => toggle(u)}>{u.isActive ? 'Disable' : 'Enable'}</button>}
             </div>
           </div>
         ))}
       </div>
+    </div>
+  );
+}
+
+
+function Customers({ customers, onReset }) {
+  return (
+    <div className="space-y-3">
+      {customers.length === 0 && <div className="card py-10 text-center text-stone-500">No customers have signed up yet.</div>}
+      {customers.map((u) => (
+        <div key={u._id} className="card flex flex-wrap items-center justify-between gap-3 !py-4">
+          <div><p className="font-semibold">{u.name}</p><p className="text-sm text-stone-500">{u.email}{u.branch ? ` · ${u.branch.name}` : ''}</p></div>
+          <button className="btn-ghost !px-3 !py-1.5 text-xs" onClick={() => onReset(u)}><KeyRound size={13} /> Reset password</button>
+        </div>
+      ))}
     </div>
   );
 }
@@ -109,14 +148,17 @@ export default function Organization() {
   const [tab, setTab] = useState(isSuper ? 'branches' : 'team');
   const [branches, setBranches] = useState([]);
   const [team, setTeam] = useState([]);
+  const [customers, setCustomers] = useState([]);
+  const [resetting, setResetting] = useState(null);
 
   const reload = useCallback(() => {
     api.get('/admin/branches').then((r) => setBranches(r.data)).catch(() => {});
     api.get('/admin/team').then((r) => setTeam(r.data)).catch(() => {});
+    api.get('/admin/customers').then((r) => setCustomers(r.data)).catch(() => {});
   }, []);
   useEffect(() => { reload(); }, [reload]);
 
-  const tabs = [...(isSuper ? [['branches', 'Branches', Building2]] : []), ['team', 'Team', Users]];
+  const tabs = [...(isSuper ? [['branches', 'Branches', Building2]] : []), ['team', 'Team', Users], ['customers', 'Customers', UserRound]];
 
   return (
     <div>
@@ -129,7 +171,10 @@ export default function Organization() {
           </button>
         ))}
       </div>
-      {tab === 'branches' && isSuper ? <Branches branches={branches} reload={reload} /> : <Team team={team} branches={branches} reload={reload} isSuper={isSuper} myBranch={user.branch?._id} />}
+      {tab === 'branches' && isSuper && <Branches branches={branches} reload={reload} />}
+      {tab === 'team' && <Team team={team} branches={branches} reload={reload} isSuper={isSuper} myBranch={user.branch?._id} onReset={setResetting} />}
+      {tab === 'customers' && <Customers customers={customers} onReset={setResetting} />}
+      {resetting && <ResetDialog person={resetting} onClose={() => setResetting(null)} />}
     </div>
   );
 }

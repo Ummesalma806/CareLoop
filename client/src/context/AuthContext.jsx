@@ -25,7 +25,7 @@ export function AuthProvider({ children }) {
   };
 
   // role is the choice made on the login screen: customer, agent, branch_admin or super_admin
-  const login = async (email, password, role) => saveSession((await api.post('/auth/login', { email, password, role })).data);
+  const login = async (email, password, role, organization) => saveSession((await api.post('/auth/login', { email, password, role, organization })).data);
   const register = async (form) => saveSession((await api.post('/auth/register', form)).data);
   const registerInstitute = async (form) => saveSession((await api.post('/auth/register-institute', form)).data);
   const logout = () => { localStorage.removeItem('token'); setUser(null); };

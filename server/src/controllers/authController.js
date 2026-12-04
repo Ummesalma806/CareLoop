@@ -29,7 +29,7 @@ const instituteSchema = z.object({
   email: z.string().email(),
   password: z.string().min(6),
 });
-const loginSchema = z.object({ email: z.string().email(), password: z.string().min(1), role: z.enum(ROLE_KEYS).optional() });
+const loginSchema = z.object({ email: z.string().email(), password: z.string().min(1), role: z.enum(ROLE_KEYS).optional(), organization: z.string().length(24).optional() });
 
 // Public signup is ALWAYS a customer. The branch decides which institute they belong to.
 export const register = asyncHandler(async (req, res) => {
@@ -58,10 +58,13 @@ export const registerInstitute = asyncHandler(async (req, res) => {
 });
 
 export const login = asyncHandler(async (req, res) => {
-  const { email, password, role } = loginSchema.parse(req.body);
+  const { email, password, role, organization } = loginSchema.parse(req.body);
   const user = await User.findOne({ email }).select('+password').populate(populate);
   if (!user || !(await user.comparePassword(password))) throw new ApiError(401, 'Invalid email or password');
   if (!user.isActive) throw new ApiError(403, 'Account disabled');
+  if (organization && String(user.organization?._id) !== organization) {
+    throw new ApiError(403, `This account does not belong to ${user.organization?.name || 'this institute'}. Go back and choose your own institute.`);
+  }
   if (role && roleKeyOf(user) !== role) {
     throw new ApiError(403, `This account is not a ${ROLE_LABEL[role]} account. Choose the role you registered with.`);
   }
