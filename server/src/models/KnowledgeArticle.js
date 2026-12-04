@@ -2,6 +2,7 @@ import mongoose from 'mongoose';
 
 const articleSchema = new mongoose.Schema(
   {
+    organization: { type: mongoose.Schema.Types.ObjectId, ref: 'Organization', required: true, index: true },
     title: { type: String, required: true, trim: true },
     body: { type: String, required: true },
     category: { type: mongoose.Schema.Types.ObjectId, ref: 'Category' },
@@ -15,8 +16,6 @@ const articleSchema = new mongoose.Schema(
   },
   { timestamps: true }
 );
-
-// Powers GET /api/articles?search=
 articleSchema.index({ title: 'text', body: 'text', tags: 'text' }, { weights: { title: 5, tags: 3, body: 1 } });
 
 export default mongoose.model('KnowledgeArticle', articleSchema);

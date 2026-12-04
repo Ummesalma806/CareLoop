@@ -12,10 +12,12 @@ const schema = z.object({
   status: z.enum(['draft', 'published']).optional(),
 });
 
-// GET /api/articles?search=wifi&category=<id>   (public)
+// Articles only belong to the user's own institute
+const mine = (req, extra = {}) => ({ organization: req.user.organization, ...extra });
+
 export const listArticles = asyncHandler(async (req, res) => {
   const { search, category } = req.query;
-  const filter = { status: 'published' };
+  const filter = mine(req, { status: 'published' });
   if (category) filter.category = category;
   if (search) {
     const rx = new RegExp(escapeRx(String(search)), 'i');
@@ -24,9 +26,8 @@ export const listArticles = asyncHandler(async (req, res) => {
   res.json(await KnowledgeArticle.find(filter).populate('category', 'name').sort('-createdAt').limit(50));
 });
 
-// GET /api/articles/:id   (public, counts a view)
 export const getArticle = asyncHandler(async (req, res) => {
-  const a = await KnowledgeArticle.findByIdAndUpdate(req.params.id, { $inc: { views: 1 } }, { new: true })
+  const a = await KnowledgeArticle.findOneAndUpdate(mine(req, { _id: req.params.id }), { $inc: { views: 1 } }, { new: true })
     .populate('category', 'name').populate('author', 'name');
   if (!a) throw new ApiError(404, 'Article not found');
   res.json(a);
@@ -34,12 +35,12 @@ export const getArticle = asyncHandler(async (req, res) => {
 
 export const createArticle = asyncHandler(async (req, res) => {
   const data = schema.parse(req.body);
-  res.status(201).json(await KnowledgeArticle.create({ ...data, author: req.user._id, branch: req.user.branch || null }));
+  res.status(201).json(await KnowledgeArticle.create({ ...data, organization: req.user.organization, author: req.user._id, branch: req.user.branch || null }));
 });
 
 export const updateArticle = asyncHandler(async (req, res) => {
   const data = schema.partial().parse(req.body);
-  const a = await KnowledgeArticle.findById(req.params.id);
+  const a = await KnowledgeArticle.findOne(mine(req, { _id: req.params.id }));
   if (!a) throw new ApiError(404, 'Article not found');
   if (req.user.role !== 'admin' && String(a.author) !== String(req.user._id)) throw new ApiError(403, 'Only the author or an admin can edit this');
   Object.assign(a, data);
@@ -48,17 +49,16 @@ export const updateArticle = asyncHandler(async (req, res) => {
 });
 
 export const deleteArticle = asyncHandler(async (req, res) => {
-  const a = await KnowledgeArticle.findById(req.params.id);
+  const a = await KnowledgeArticle.findOne(mine(req, { _id: req.params.id }));
   if (!a) throw new ApiError(404, 'Article not found');
   if (req.user.role !== 'admin' && String(a.author) !== String(req.user._id)) throw new ApiError(403, 'Only the author or an admin can delete this');
   await a.deleteOne();
   res.json({ message: 'Deleted' });
 });
 
-// POST /api/articles/:id/vote  { helpful: true|false }
 export const voteArticle = asyncHandler(async (req, res) => {
   const { helpful } = z.object({ helpful: z.boolean() }).parse(req.body);
-  const a = await KnowledgeArticle.findByIdAndUpdate(req.params.id, { $inc: helpful ? { helpful: 1 } : { notHelpful: 1 } }, { new: true });
+  const a = await KnowledgeArticle.findOneAndUpdate(mine(req, { _id: req.params.id }), { $inc: helpful ? { helpful: 1 } : { notHelpful: 1 } }, { new: true });
   if (!a) throw new ApiError(404, 'Article not found');
   res.json({ helpful: a.helpful, notHelpful: a.notHelpful });
 });

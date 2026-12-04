@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { LogOut, Menu, X, Ticket, PlusCircle, BookOpen, Inbox, LayoutDashboard } from 'lucide-react';
+import { LogOut, Menu, X, Ticket, PlusCircle, BookOpen, Inbox, LayoutDashboard, Building2 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.jsx';
 import Logo from './Logo.jsx';
 import NotificationBell from './NotificationBell.jsx';
@@ -10,7 +10,7 @@ import NotificationBell from './NotificationBell.jsx';
 const NAV = {
   customer: [['/tickets', 'My tickets', Ticket], ['/tickets/new', 'New ticket', PlusCircle], ['/knowledge', 'Help center', BookOpen]],
   agent: [['/queue', 'Ticket queue', Inbox], ['/knowledge', 'Help center', BookOpen]],
-  admin: [['/admin', 'Dashboard', LayoutDashboard], ['/queue', 'Ticket queue', Inbox]],
+  admin: [['/admin', 'Dashboard', LayoutDashboard], ['/queue', 'Ticket queue', Inbox], ['/admin/organization', 'Branches and team', Building2]],
 };
 
 function Sidebar({ onNavigate }) {
@@ -42,6 +42,7 @@ function Sidebar({ onNavigate }) {
           <div className="min-w-0 text-sm leading-tight">
             <div className="truncate font-semibold text-white">{user.name}</div>
             <div className="truncate text-xs capitalize text-stone-400">{roleLabel}{user.branch?.code ? ` · ${user.branch.code}` : ''}</div>
+            {user.organization?.name && <div className="truncate text-[11px] text-brand-light">{user.organization.name}</div>}
           </div>
         </div>
         <button onClick={logout} className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl border border-white/10 py-2 text-sm font-semibold text-stone-300 transition hover:bg-white/10 hover:text-white">

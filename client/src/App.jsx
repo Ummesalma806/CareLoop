@@ -4,6 +4,8 @@ import { Toaster } from 'react-hot-toast';
 import { useAuth } from './context/AuthContext.jsx';
 import Login from './pages/Login.jsx';
 import Register from './pages/Register.jsx';
+import RegisterInstitute from './pages/RegisterInstitute.jsx';
+import Organization from './pages/Organization.jsx';
 import Home from './pages/Home.jsx';
 import MyTickets from './pages/MyTickets.jsx';
 import NewTicket from './pages/NewTicket.jsx';
@@ -41,6 +43,7 @@ export default function App() {
       <Routes>
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
+        <Route path="/register-institute" element={<RegisterInstitute />} />
 
         <Route element={<ProtectedRoute><Layout /></ProtectedRoute>}>
           <Route path="/" element={<Home />} />
@@ -49,6 +52,7 @@ export default function App() {
           <Route path="/tickets/:id" element={<TicketDetail />} />
           <Route path="/queue" element={<ProtectedRoute roles={['agent', 'admin']}><Queue /></ProtectedRoute>} />
           <Route path="/admin" element={<ProtectedRoute roles={['admin']}><AdminDashboard /></ProtectedRoute>} />
+          <Route path="/admin/organization" element={<ProtectedRoute roles={['admin']}><Organization /></ProtectedRoute>} />
           <Route path="/knowledge" element={<ProtectedRoute roles={['customer', 'agent']}><Knowledge /></ProtectedRoute>} />
         </Route>
 

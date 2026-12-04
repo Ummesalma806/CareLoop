@@ -3,7 +3,7 @@ import cors from 'cors';
 import helmet from 'helmet';
 import morgan from 'morgan';
 import authRoutes from './routes/authRoutes.js';
-import branchRoutes from './routes/branchRoutes.js';
+import organizationRoutes, { publicBranchRoutes } from './routes/organizationRoutes.js';
 import categoryRoutes from './routes/categoryRoutes.js';
 import ticketRoutes from './routes/ticketRoutes.js';
 import articleRoutes from './routes/articleRoutes.js';
@@ -20,7 +20,8 @@ if (process.env.NODE_ENV !== 'production') app.use(morgan('dev'));
 
 app.get('/api/health', (req, res) => res.json({ status: 'ok', app: 'Careloop API' }));
 app.use('/api/auth', authRoutes);
-app.use('/api/branches', branchRoutes);
+app.use('/api/organizations', organizationRoutes);
+app.use('/api/branches', publicBranchRoutes);
 app.use('/api/categories', categoryRoutes);
 app.use('/api/tickets', ticketRoutes);
 app.use('/api/articles', articleRoutes);

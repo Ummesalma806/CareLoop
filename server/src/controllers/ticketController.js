@@ -20,7 +20,7 @@ const createSchema = z.object({
 export const createTicket = asyncHandler(async (req, res) => {
   const data = createSchema.parse(req.body);
 
-  const category = await Category.findOne({ _id: data.category, isActive: true });
+  const category = await Category.findOne({ _id: data.category, organization: req.user.organization, isActive: true });
   if (!category) throw new ApiError(400, 'Invalid category');
 
   // Branch and customer come from the logged-in user, never from the request body
@@ -28,6 +28,7 @@ export const createTicket = asyncHandler(async (req, res) => {
   const ticket = new Ticket({
     ...data,
     key,
+    organization: req.user.organization,
     customer: req.user._id,
     branch: req.user.branch,
     sla: { dueAt: calcDueAt(data.priority) },

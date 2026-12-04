@@ -13,22 +13,23 @@ const BREACHED = {
   ],
 };
 
-// GET /api/admin/stats   (branch admin: own branch, super admin: everything + branch comparison)
+// GET /api/admin/stats   (branch admin: own branch, super admin: whole institute + branch comparison)
 export const getStats = asyncHandler(async (req, res) => {
   const match = ticketScope(req.user);
   const isSuper = req.user.adminLevel === 'super';
+  const branches = isSuper ? await Branch.find({ organization: req.user.organization }) : [];
+  const ratingMatch = isSuper ? { branch: { $in: branches.map((b) => b._id) } } : { branch: req.user.branch };
 
   const [byStatus, byPriority, overdue, ratingAgg] = await Promise.all([
     Ticket.aggregate([{ $match: match }, { $group: { _id: '$status', count: { $sum: 1 } } }]),
     Ticket.aggregate([{ $match: match }, { $group: { _id: '$priority', count: { $sum: 1 } } }]),
     Ticket.countDocuments({ ...match, status: { $in: ['open', 'in_progress'] }, 'sla.dueAt': { $lt: new Date() } }),
-    Satisfaction.aggregate([{ $match: isSuper ? {} : { branch: req.user.branch } }, { $group: { _id: null, avg: { $avg: '$rating' }, count: { $sum: 1 } } }]),
+    Satisfaction.aggregate([{ $match: ratingMatch }, { $group: { _id: null, avg: { $avg: '$rating' }, count: { $sum: 1 } } }]),
   ]);
 
   const toMap = (arr) => Object.fromEntries(arr.map((x) => [x._id, x.count]));
   const total = byStatus.reduce((s, x) => s + x.count, 0);
 
-  // Agent metrics
   const agentTickets = await Ticket.aggregate([
     { $match: { ...match, assignedTo: { $ne: null } } },
     { $group: {
@@ -40,7 +41,7 @@ export const getStats = asyncHandler(async (req, res) => {
     } },
   ]);
   const agentRatings = await Satisfaction.aggregate([
-    { $match: isSuper ? {} : { branch: req.user.branch } },
+    { $match: ratingMatch },
     { $group: { _id: '$agent', avgRating: { $avg: '$rating' }, ratings: { $sum: 1 } } },
   ]);
   const ratingByAgent = Object.fromEntries(agentRatings.map((r) => [String(r._id), r]));
@@ -58,13 +59,11 @@ export const getStats = asyncHandler(async (req, res) => {
     avgRating: ratingByAgent[String(a._id)] ? +ratingByAgent[String(a._id)].avgRating.toFixed(2) : null,
   })).sort((x, y) => y.resolved - x.resolved);
 
-  // Branch comparison (super admin only)
   let branchComparison = null;
   if (isSuper) {
-    const [bt, br, branches] = await Promise.all([
-      Ticket.aggregate([{ $group: { _id: '$branch', total: { $sum: 1 }, resolved: { $sum: { $cond: [{ $in: ['$status', ['resolved', 'closed']] }, 1, 0] } }, breaches: { $sum: { $cond: [BREACHED, 1, 0] } } } }]),
-      Satisfaction.aggregate([{ $group: { _id: '$branch', avgRating: { $avg: '$rating' } } }]),
-      Branch.find(),
+    const [bt, br] = await Promise.all([
+      Ticket.aggregate([{ $match: match }, { $group: { _id: '$branch', total: { $sum: 1 }, resolved: { $sum: { $cond: [{ $in: ['$status', ['resolved', 'closed']] }, 1, 0] } }, breaches: { $sum: { $cond: [BREACHED, 1, 0] } } } }]),
+      Satisfaction.aggregate([{ $match: ratingMatch }, { $group: { _id: '$branch', avgRating: { $avg: '$rating' } } }]),
     ]);
     const rb = Object.fromEntries(br.map((r) => [String(r._id), r.avgRating]));
     branchComparison = branches.map((b) => {
@@ -84,7 +83,7 @@ export const getStats = asyncHandler(async (req, res) => {
 
 // GET /api/admin/agents  (for the "assign to agent" dropdown)
 export const listAgents = asyncHandler(async (req, res) => {
-  const filter = { role: 'agent', isActive: true };
+  const filter = { role: 'agent', isActive: true, organization: req.user.organization };
   if (req.user.adminLevel !== 'super') filter.branch = req.user.branch;
   res.json(await User.find(filter).select('name email branch').populate('branch', 'name code').sort('name'));
 });

@@ -21,7 +21,8 @@ const historySchema = new mongoose.Schema(
 
 const ticketSchema = new mongoose.Schema(
   {
-    key: { type: String, unique: true, index: true }, // KHI-0042
+    organization: { type: mongoose.Schema.Types.ObjectId, ref: 'Organization', required: true, index: true },
+    key: { type: String }, // KHI-0042, unique inside one institute
     subject: { type: String, required: true, trim: true, maxlength: 150 },
     description: { type: String, required: true, trim: true },
     category: { type: mongoose.Schema.Types.ObjectId, ref: 'Category', required: true },
@@ -59,6 +60,7 @@ ticketSchema.methods.log = function (action, by, extra = {}) {
   this.history.push({ action, by, ...extra });
 };
 
+ticketSchema.index({ organization: 1, key: 1 }, { unique: true });
 ticketSchema.index({ branch: 1, status: 1 });
 ticketSchema.index({ customer: 1, createdAt: -1 });
 ticketSchema.index({ assignedTo: 1, status: 1 });
