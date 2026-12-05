@@ -10,6 +10,7 @@ import articleRoutes from './routes/articleRoutes.js';
 import adminRoutes from './routes/adminRoutes.js';
 import notificationRoutes from './routes/notificationRoutes.js';
 import { notFound, errorHandler } from './middleware/error.js';
+import cannedRoutes from './routes/cannedRoutes.js';
 
 const app = express();
 
@@ -27,6 +28,7 @@ app.use('/api/tickets', ticketRoutes);
 app.use('/api/articles', articleRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/notifications', notificationRoutes);
+app.use('/api/canned', cannedRoutes);
 
 app.use(notFound);
 app.use(errorHandler);

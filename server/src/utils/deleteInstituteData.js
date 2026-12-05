@@ -6,6 +6,7 @@ import Satisfaction from '../models/Satisfaction.js';
 import Notification from '../models/Notification.js';
 import KnowledgeArticle from '../models/KnowledgeArticle.js';
 import Category from '../models/Category.js';
+import CannedReply from '../models/CannedReply.js';
 import Branch from '../models/Branch.js';
 import User from '../models/User.js';
 import Organization from '../models/Organization.js';
@@ -35,6 +36,7 @@ export default async function deleteInstituteData(orgId) {
     Satisfaction.deleteMany({ ticket: { $in: ticketIds } }),
     TicketComment.deleteMany({ ticket: { $in: ticketIds } }),
     KnowledgeArticle.deleteMany({ organization: orgId }),
+    CannedReply.deleteMany({ organization: orgId }),
   ]);
   await Ticket.deleteMany({ organization: orgId });
   await Category.deleteMany({ organization: orgId });

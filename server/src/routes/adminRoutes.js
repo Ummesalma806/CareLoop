@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { getStats, listAgents } from '../controllers/adminController.js';
+import { getStats, getTrend, listAgents } from '../controllers/adminController.js';
 import { listBranches, createBranch, toggleBranch, listTeam, createMember, toggleMember, resetMemberPassword, renameOrganization, deleteOrganization, setLogo, deleteLogo } from '../controllers/orgController.js';
 import { protect, authorize } from '../middleware/auth.js';
 import { readLogo } from '../middleware/logoUpload.js';
@@ -11,6 +11,7 @@ const requireSuper = (req, res, next) =>
 const router = Router();
 router.use(protect, authorize('admin'));
 router.get('/stats', getStats);
+router.get('/trend', getTrend);
 router.get('/agents', listAgents);
 router.get('/branches', listBranches);
 router.post('/branches', requireSuper, createBranch);

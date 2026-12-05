@@ -6,6 +6,7 @@ import toast from 'react-hot-toast';
 import api, { errMsg } from '../lib/api.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { STATUS_LABEL } from '../lib/format.js';
+import DashboardInsights from '../components/DashboardInsights.jsx';
 
 const STATUS_COLOR = { open: '#EA7A1F', in_progress: '#84CC16', resolved: '#10B981', closed: '#A8A29E' };
 const PRIORITY_COLOR = { low: '#A8A29E', medium: '#CA8A04', high: '#EA580C', urgent: '#DC2626' };
@@ -59,6 +60,8 @@ export default function AdminDashboard() {
         <StatCard icon={AlarmClock} label="Past SLA deadline" value={totals.overdue} danger={totals.overdue > 0} />
         <StatCard icon={Star} label={`Avg. rating (${totals.ratings})`} value={totals.avgRating} decimals={2} suffix=" / 5" />
       </div>
+
+          <DashboardInsights />  
 
       <div className="grid gap-5 md:grid-cols-2">
         <div className="card">

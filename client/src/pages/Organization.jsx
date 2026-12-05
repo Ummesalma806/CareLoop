@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Building2, Users, Plus, KeyRound, Settings, Trash2, Upload } from 'lucide-react';
+import { Building2, Users, Plus, KeyRound, Settings, Trash2, Upload, MessageSquare } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api, { errMsg } from '../lib/api.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import PageHeader from '../components/PageHeader.jsx';
+import CannedManager from '../components/CannedManager.jsx';
 
 const pill = (on) => `rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ring-inset ${on ? 'bg-emerald-50 text-emerald-700 ring-emerald-200' : 'bg-stone-100 text-stone-500 ring-stone-200'}`;
 
@@ -245,7 +246,7 @@ export default function Organization() {
   }, []);
   useEffect(() => { reload(); }, [reload]);
 
-  const tabs = [...(isSuper ? [['branches', 'Branches', Building2]] : []), ['team', 'Team', Users], ...(isSuper ? [['settings', 'Institute settings', Settings]] : [])];
+  const tabs = [...(isSuper ? [['branches', 'Branches', Building2]] : []), ['team', 'Team', Users], ['canned', 'Canned replies', MessageSquare], ...(isSuper ? [['settings', 'Institute settings', Settings]] : [])];
 
   return (
     <div>
@@ -260,6 +261,7 @@ export default function Organization() {
       </div>
       {tab === 'branches' && isSuper && <Branches branches={branches} reload={reload} />}
       {tab === 'team' && <Team team={team} branches={branches} reload={reload} isSuper={isSuper} myBranch={user.branch?._id} />}
+      {tab === 'canned' && <CannedManager />}
       {tab === 'settings' && isSuper && <InstituteSettings user={user} refreshUser={refreshUser} logout={logout} />}
     </div>
   );

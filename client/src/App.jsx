@@ -17,6 +17,7 @@ import Layout from './components/Layout.jsx';
 import ProtectedRoute from './components/ProtectedRoute.jsx';
 import IntroSplash from './components/IntroSplash.jsx';
 import AppSkeleton from './components/AppSkeleton.jsx';
+import Landing from './pages/Landing.jsx';
 
 const KEY = 'careloop-intro';
 // The intro plays once per browser session. Add ?intro=1 to the address to replay it.
@@ -27,6 +28,7 @@ const shouldPlayIntro = () => {
 
 export default function App() {
   const { loading } = useAuth();
+  
   const [intro, setIntro] = useState(shouldPlayIntro);
 
   const finishIntro = () => {
@@ -44,9 +46,9 @@ export default function App() {
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
         <Route path="/register-institute" element={<RegisterInstitute />} />
-
+<Route path="/" element={user ? <Navigate to="/app" replace /> : <Landing />} />
         <Route element={<ProtectedRoute><Layout /></ProtectedRoute>}>
-          <Route path="/" element={<Home />} />
+          <Route path="/app" element={<Home />} />
           <Route path="/tickets" element={<ProtectedRoute roles={['customer']}><MyTickets /></ProtectedRoute>} />
           <Route path="/tickets/new" element={<ProtectedRoute roles={['customer']}><NewTicket /></ProtectedRoute>} />
           <Route path="/tickets/:id" element={<TicketDetail />} />

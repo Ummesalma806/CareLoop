@@ -10,6 +10,7 @@ import Timeline from '../components/Timeline.jsx';
 import Stars from '../components/Stars.jsx';
 import { FilePicker, AttachmentList } from '../components/Attachments.jsx';
 import { fmt } from '../lib/format.js';
+import CannedReplies from '../components/CannedReplies.jsx';
 
 const ROLE_PILL = {
   customer: ['Customer', 'bg-stone-100 text-stone-600'],
@@ -185,7 +186,13 @@ export default function TicketDetail() {
                 <FilePicker files={files} setFiles={setFiles} />
                 <div className="flex items-center justify-between">
                   {isStaff ? (
-                    <label className="flex cursor-pointer items-center gap-2 text-sm text-stone-600"><input type="checkbox" checked={internal} onChange={(e) => setInternal(e.target.checked)} /> Internal note</label>
+                    <div className="flex flex-wrap items-center gap-3">
+                      <CannedReplies
+                        vars={{ customer: ticket.customer?.name?.split(' ')[0], agent: user.name, ticket: ticket.key }}
+                        onPick={(text) => setReply((r) => (r.trim() ? `${r.trimEnd()}\n\n${text}` : text))}
+                      />
+                      <label className="flex cursor-pointer items-center gap-2 text-sm text-stone-600"><input type="checkbox" checked={internal} onChange={(e) => setInternal(e.target.checked)} /> Internal note</label>
+                    </div>
                   ) : <span />}
                   <button className="btn-primary" disabled={busy || !reply.trim()}><Send size={16} /> {busy ? 'Sending…' : 'Send'}</button>
                 </div>

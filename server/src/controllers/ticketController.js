@@ -5,6 +5,7 @@ import Category from '../models/Category.js';
 import ApiError from '../utils/ApiError.js';
 import asyncHandler from '../utils/asyncHandler.js';
 import { calcDueAt } from '../utils/sla.js';
+import { pickCategory } from '../utils/suggestCategory.js';
 import { notify, staffOf } from '../utils/notify.js';
 import { ticketScope } from '../middleware/scope.js';
 import { PRIORITIES, TICKET_STATUS } from '../config/constants.js';
@@ -12,16 +13,25 @@ import { PRIORITIES, TICKET_STATUS } from '../config/constants.js';
 const createSchema = z.object({
   subject: z.string().min(5).max(150),
   description: z.string().min(10),
-  category: z.string().length(24, 'Invalid category'),
+  category: z.string().length(24, 'Invalid category').optional(), // left out = detected from the text
   priority: z.enum(PRIORITIES).default('medium'),
 });
 
 // POST /api/tickets  (customer only, multipart: supports attachments)
 export const createTicket = asyncHandler(async (req, res) => {
+  if (!req.body.category) delete req.body.category; // multipart sends an empty text field
   const data = createSchema.parse(req.body);
 
-  const category = await Category.findOne({ _id: data.category, organization: req.user.organization, isActive: true });
-  if (!category) throw new ApiError(400, 'Invalid category');
+  let category;
+  if (data.category) {
+    category = await Category.findOne({ _id: data.category, organization: req.user.organization, isActive: true });
+    if (!category) throw new ApiError(400, 'Invalid category');
+  } else {
+    const all = await Category.find({ organization: req.user.organization, isActive: true });
+    category = pickCategory(data.subject, data.description, all, { fallback: true });
+    if (!category) throw new ApiError(400, 'No category is available for this institute');
+    data.category = String(category._id);
+  }
 
   // Branch and customer come from the logged-in user, never from the request body
   const key = await Branch.nextTicketKey(req.user.branch);

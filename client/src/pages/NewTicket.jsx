@@ -16,6 +16,8 @@ export default function NewTicket() {
   const [files, setFiles] = useState([]);
   const [suggestions, setSuggestions] = useState([]);
   const [busy, setBusy] = useState(false);
+  const [suggested, setSuggested] = useState(null); // category picked automatically from the text
+  const [manualCat, setManualCat] = useState(false); // true once the customer chooses a category themselves
 
   useEffect(() => { api.get('/categories').then((r) => setCategories(r.data)); }, []);
 
@@ -28,6 +30,17 @@ export default function NewTicket() {
     }, 500);
     return () => clearTimeout(t);
   }, [form.subject]);
+
+  // Pick a category automatically from what the customer wrote (keywords, no AI). Stops once they choose one themselves.
+  useEffect(() => {
+    if (manualCat || form.subject.trim().length < 5 || form.description.trim().length < 10) return;
+    const t = setTimeout(() => {
+      api.post('/categories/suggest', { subject: form.subject, description: form.description })
+        .then((r) => { const c = r.data.category; setSuggested(c); if (c) setForm((f) => ({ ...f, category: c._id })); })
+        .catch(() => {});
+    }, 700);
+    return () => clearTimeout(t);
+  }, [form.subject, form.description, manualCat]);
 
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
 
@@ -75,10 +88,11 @@ export default function NewTicket() {
 
         <div>
           <label className="mb-1 block text-sm font-semibold">Category</label>
-          <select className="input" value={form.category} onChange={set('category')} required>
+          <select className="input" value={form.category} onChange={(e) => { setManualCat(true); setSuggested(null); setForm({ ...form, category: e.target.value }); }} required>
             <option value="">Select a category</option>
             {categories.map((c) => <option key={c._id} value={c._id}>{c.name}</option>)}
           </select>
+          {suggested && !manualCat && <p className="mt-1.5 flex items-center gap-1 text-xs text-brand-dark"><Lightbulb size={13} /> Picked automatically from your description. Change it if it’s not right.</p>}
         </div>
 
         <div>

@@ -87,3 +87,51 @@ export const listAgents = asyncHandler(async (req, res) => {
   if (req.user.adminLevel !== 'super') filter.branch = req.user.branch;
   res.json(await User.find(filter).select('name email branch').populate('branch', 'name code').sort('name'));
 });
+
+// ---- Dashboard insights: tickets per day (created vs resolved) and SLA compliance ----
+const TZ = process.env.APP_TIMEZONE || 'Asia/Karachi';
+const dayKey = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(d); // YYYY-MM-DD
+const RESOLVED_AT = { $ifNull: ['$sla.resolvedAt', null] };
+const WAS_CHECKED = { $or: [{ $ne: [RESOLVED_AT, null] }, { $lt: ['$sla.dueAt', '$$NOW'] }] }; // resolved, or its deadline has passed
+const MISSED = {
+  $or: [
+    { $and: [{ $ne: [RESOLVED_AT, null] }, { $gt: [RESOLVED_AT, '$sla.dueAt'] }] },
+    { $and: [{ $eq: [RESOLVED_AT, null] }, { $lt: ['$sla.dueAt', '$$NOW'] }] },
+  ],
+};
+
+// GET /api/admin/trend?days=7|14|30   (same scope as the stats: branch admin = own branch, owner = whole institute)
+export const getTrend = asyncHandler(async (req, res) => {
+  const days = [7, 14, 30].includes(Number(req.query.days)) ? Number(req.query.days) : 7;
+  const match = ticketScope(req.user);
+  const DAY = 24 * 60 * 60 * 1000;
+  const keys = Array.from({ length: days }, (_, i) => dayKey(new Date(Date.now() - (days - 1 - i) * DAY)));
+  const since = new Date(Date.now() - days * DAY);
+  const perDay = (field) => [{ $group: { _id: { $dateToString: { format: '%Y-%m-%d', date: field, timezone: TZ } }, n: { $sum: 1 } } }];
+
+  const [created, resolved, slaAgg] = await Promise.all([
+    Ticket.aggregate([{ $match: { ...match, createdAt: { $gte: since } } }, ...perDay('$createdAt')]),
+    Ticket.aggregate([{ $match: { ...match, 'sla.resolvedAt': { $gte: since } } }, ...perDay('$sla.resolvedAt')]),
+    Ticket.aggregate([
+      { $match: { ...match, createdAt: { $gte: new Date(Date.now() - 30 * DAY) } } },
+      { $group: { _id: null, considered: { $sum: { $cond: [WAS_CHECKED, 1, 0] } }, missed: { $sum: { $cond: [MISSED, 1, 0] } } } },
+    ]),
+  ]);
+
+  const c = Object.fromEntries(created.map((x) => [x._id, x.n]));
+  const r = Object.fromEntries(resolved.map((x) => [x._id, x.n]));
+  const trend = keys.map((k) => ({ date: k, created: c[k] || 0, resolved: r[k] || 0 }));
+  const sla = slaAgg[0] || { considered: 0, missed: 0 };
+
+  res.json({
+    days,
+    trend,
+    totals: { created: trend.reduce((n, d) => n + d.created, 0), resolved: trend.reduce((n, d) => n + d.resolved, 0) },
+    sla: {
+      percent: sla.considered ? Math.round(((sla.considered - sla.missed) / sla.considered) * 100) : null,
+      considered: sla.considered,
+      missed: sla.missed,
+      windowDays: 30,
+    },
+  });
+});
