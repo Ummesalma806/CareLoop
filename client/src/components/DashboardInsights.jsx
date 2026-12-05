@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import api from '../lib/api.js';
 
 const RANGES = [[7, 'Last 7 days'], [14, '14 days'], [30, '30 days']];
-const INK = '#0E1B15';
+const INK = 'var(--chart-ink, #0E1B15)';
 const GREEN = '#0D7F55';
 
 // ---- SLA compliance ring ----
@@ -17,7 +17,7 @@ function SlaCard({ sla }) {
       <p className="text-sm text-stone-500">Tickets that met their deadline</p>
       <div className="my-5 flex items-center gap-5">
         <svg viewBox="0 0 130 130" className="h-32 w-32 shrink-0 -rotate-90" role="img" aria-label={pct == null ? 'No SLA data yet' : `${pct} percent of tickets met their deadline`}>
-          <circle cx="65" cy="65" r={R} fill="none" stroke="#EAE6DA" strokeWidth="12" />
+          <circle cx="65" cy="65" r={R} fill="none" stroke="var(--chart-track, #EAE6DA)" strokeWidth="12" />
           {pct != null && <circle cx="65" cy="65" r={R} fill="none" stroke={tone} strokeWidth="12" strokeLinecap="round" strokeDasharray={C} strokeDashoffset={C * (1 - pct / 100)} style={{ transition: 'stroke-dashoffset .8s ease' }} />}
           <text x="65" y="65" textAnchor="middle" dominantBaseline="central" transform="rotate(90 65 65)" fontFamily="Sora, sans-serif" fontWeight="700" fontSize="28" fill={INK}>{pct == null ? '—' : `${pct}%`}</text>
         </svg>
@@ -74,7 +74,7 @@ function TrendChart({ trend, days }) {
         </defs>
         {ticks.map((t) => (
           <g key={t}>
-            <line x1={PAD.l} x2={W - PAD.r} y1={y(t)} y2={y(t)} stroke="#E7E3D6" strokeDasharray={t === 0 ? '0' : '3 4'} />
+            <line x1={PAD.l} x2={W - PAD.r} y1={y(t)} y2={y(t)} stroke="var(--chart-grid, #E7E3D6)" strokeDasharray={t === 0 ? '0' : '3 4'} />
             <text x={PAD.l - 8} y={y(t)} textAnchor="end" dominantBaseline="central" fontSize="11" fill="#8A8F86">{t}</text>
           </g>
         ))}
@@ -86,9 +86,9 @@ function TrendChart({ trend, days }) {
         <path d={line('resolved')} fill="none" stroke={GREEN} strokeWidth="2.6" strokeLinejoin="round" strokeLinecap="round" />
         {h && (
           <g>
-            <line x1={x(hover)} x2={x(hover)} y1={PAD.t} y2={H - PAD.b} stroke="#B9B4A3" />
-            <circle cx={x(hover)} cy={y(h.created)} r="4.5" fill="#fff" stroke={INK} strokeWidth="2" />
-            <circle cx={x(hover)} cy={y(h.resolved)} r="4.5" fill="#fff" stroke={GREEN} strokeWidth="2" />
+            <line x1={x(hover)} x2={x(hover)} y1={PAD.t} y2={H - PAD.b} stroke="var(--chart-hover, #B9B4A3)" />
+            <circle cx={x(hover)} cy={y(h.created)} r="4.5" fill="var(--chart-surface, #fff)" stroke={INK} strokeWidth="2" />
+            <circle cx={x(hover)} cy={y(h.resolved)} r="4.5" fill="var(--chart-surface, #fff)" stroke={GREEN} strokeWidth="2" />
           </g>
         )}
       </svg>

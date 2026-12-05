@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { Toaster } from 'react-hot-toast';
 import { useAuth } from './context/AuthContext.jsx';
+import Landing from './pages/Landing.jsx';
 import Login from './pages/Login.jsx';
 import Register from './pages/Register.jsx';
 import RegisterInstitute from './pages/RegisterInstitute.jsx';
@@ -17,7 +18,6 @@ import Layout from './components/Layout.jsx';
 import ProtectedRoute from './components/ProtectedRoute.jsx';
 import IntroSplash from './components/IntroSplash.jsx';
 import AppSkeleton from './components/AppSkeleton.jsx';
-import Landing from './pages/Landing.jsx';
 
 const KEY = 'careloop-intro';
 // The intro plays once per browser session. Add ?intro=1 to the address to replay it.
@@ -27,8 +27,7 @@ const shouldPlayIntro = () => {
 };
 
 export default function App() {
-  const { loading } = useAuth();
-  
+  const { user, loading } = useAuth();
   const [intro, setIntro] = useState(shouldPlayIntro);
 
   const finishIntro = () => {
@@ -41,12 +40,15 @@ export default function App() {
 
   return (
     <>
-      <Toaster position="top-right" toastOptions={{ style: { borderRadius: '12px', fontSize: '14px' } }} />
+      <Toaster position="top-right" toastOptions={{ style: { borderRadius: '12px', fontSize: '14px', background: 'var(--toast-bg, #fff)', color: 'var(--toast-fg, #363636)' } }} />
+      
       <Routes>
+        {/* Visitors see the landing page; people who are logged in go straight to the app */}
+        <Route path="/" element={user ? <Navigate to="/app" replace /> : <Landing />} />
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
         <Route path="/register-institute" element={<RegisterInstitute />} />
-<Route path="/" element={user ? <Navigate to="/app" replace /> : <Landing />} />
+
         <Route element={<ProtectedRoute><Layout /></ProtectedRoute>}>
           <Route path="/app" element={<Home />} />
           <Route path="/tickets" element={<ProtectedRoute roles={['customer']}><MyTickets /></ProtectedRoute>} />
